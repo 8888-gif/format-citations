@@ -1,0 +1,4 @@
+interface:
+  display_name: "Format Citations"
+  short_description: "Find paper metadata and produce common citation formats."
+  default_prompt: "Use $format-citations to format this paper citation in APA, MLA, Chicago, IEEE, GB/T 7714, BibTeX, and RIS."
