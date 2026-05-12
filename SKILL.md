@@ -9,7 +9,7 @@ description: Find publication metadata from a paper title, DOI, PDF file, BibTeX
 
 1. Identify the strongest identifier available:
    - DOI, PMID, arXiv ID, ISBN, or publisher URL if present.
-   - Paper title from the user, PDF metadata, filename, BibTeX/RIS, or copied abstract page text.
+   - Paper title from the user, document text/metadata, filename, BibTeX/RIS, or copied abstract page text.
    - Author/year/journal details only when no title or DOI exists.
 2. Resolve metadata:
    - Run `scripts/citation_formatter.py` for DOI, title, PDF path, URL, BibTeX/RIS-like text, or a free-form query.
@@ -36,6 +36,8 @@ Use the bundled script from the skill directory:
 python scripts/citation_formatter.py --doi "10.1145/3368089.3409717"
 python scripts/citation_formatter.py --title "Attention Is All You Need"
 python scripts/citation_formatter.py --file "C:\path\paper.pdf"
+python scripts/citation_formatter.py --file "C:\path\paper.docx"
+python scripts/citation_formatter.py --file "C:\path\slides.pptx"
 python scripts/citation_formatter.py "paper title, DOI, or copied reference text"
 ```
 
@@ -46,6 +48,14 @@ python scripts/citation_formatter.py --title "..." --style apa,ieee,bibtex
 python scripts/citation_formatter.py --file "paper.pdf" --no-online
 python scripts/citation_formatter.py --text "copied BibTeX, RIS, DOI, URL, or reference"
 ```
+
+Optional document parsing dependencies:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Without these packages, DOCX/PPTX/TXT still use standard-library extraction, while PDF support falls back to filename and any available PDF parser already installed in the environment.
 
 ## Formatting Rules
 
@@ -59,4 +69,5 @@ python scripts/citation_formatter.py --text "copied BibTeX, RIS, DOI, URL, or re
 ## Resources
 
 - `scripts/citation_formatter.py`: resolves metadata and generates citation strings.
+- `requirements.txt`: optional PDF parser dependencies (`pypdf`, `pdfplumber`, `PyMuPDF`).
 - `references/style-notes.md`: concise reminders for supported citation styles. Read it when adjusting style output manually or explaining differences between formats.

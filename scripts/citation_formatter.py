@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Resolve paper metadata and render common citation formats.
 
-This script intentionally uses only the Python standard library. If pypdf is
-installed, PDF metadata extraction is enabled automatically.
+The core resolver uses only the Python standard library. Optional document
+parsers improve local extraction when they are installed:
+- pypdf, pdfplumber, or PyMuPDF for PDF text/metadata.
+- DOCX/PPTX text extraction is handled with the standard library because both
+  formats are ZIP packages containing XML.
 """
 
 from __future__ import annotations
@@ -14,9 +17,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 
 CROSSREF_API = "https://api.crossref.org/works"
@@ -135,9 +140,77 @@ def read_pdf_hint(path: Path) -> str:
             value = clean_text(str(metadata.get(key, "")))
             if value:
                 hints.insert(0, value)
+        for page in reader.pages[:3]:
+            text = clean_text(page.extract_text() or "")
+            if text:
+                hints.append(text[:4000])
+    except Exception:
+        pass
+    try:
+        import pdfplumber  # type: ignore
+
+        with pdfplumber.open(path) as pdf:
+            for page in pdf.pages[:3]:
+                text = clean_text(page.extract_text() or "")
+                if text:
+                    hints.append(text[:4000])
+    except Exception:
+        pass
+    try:
+        import fitz  # type: ignore
+
+        with fitz.open(path) as doc:
+            for page in doc[:3]:
+                text = clean_text(page.get_text("text") or "")
+                if text:
+                    hints.append(text[:4000])
     except Exception:
         pass
     return clean_text(" ".join(hints))
+
+
+def xml_text(value: bytes) -> str:
+    try:
+        root = ElementTree.fromstring(value)
+    except ElementTree.ParseError:
+        return ""
+    return clean_text(" ".join(node.text or "" for node in root.iter()))
+
+
+def read_ooxml_hint(path: Path, prefixes: tuple[str, ...]) -> str:
+    hints = [path.stem.replace("_", " ").replace("-", " ")]
+    try:
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                if name.endswith(".xml") and name.startswith(prefixes):
+                    text = xml_text(archive.read(name))
+                    if text:
+                        hints.append(text[:4000])
+    except Exception:
+        pass
+    return clean_text(" ".join(hints))
+
+
+def read_text_hint(path: Path) -> str:
+    for encoding in ("utf-8-sig", "utf-8", "gb18030", "latin-1"):
+        try:
+            return clean_text(path.read_text(encoding=encoding)[:12000])
+        except Exception:
+            continue
+    return path.stem.replace("_", " ").replace("-", " ")
+
+
+def read_file_hint(path: Path) -> str:
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        return read_pdf_hint(path)
+    if suffix == ".docx":
+        return read_ooxml_hint(path, ("word/", "docProps/"))
+    if suffix == ".pptx":
+        return read_ooxml_hint(path, ("ppt/slides/", "docProps/"))
+    if suffix in {".txt", ".md", ".ris", ".bib"}:
+        return read_text_hint(path)
+    return path.stem.replace("_", " ").replace("-", " ")
 
 
 def parse_bibtex(text: str) -> Work:
@@ -203,7 +276,7 @@ def resolve_input(args: argparse.Namespace) -> Work:
     text = clean_text(" ".join([args.query or "", args.text or ""]))
     if args.file:
         path = Path(args.file)
-        text = clean_text(f"{text} {read_pdf_hint(path)}")
+        text = clean_text(f"{text} {read_file_hint(path)}")
     doi = strip_doi(args.doi or extract_doi(text))
     title = clean_text(args.title or "")
 
@@ -388,7 +461,7 @@ def main() -> int:
     parser.add_argument("query", nargs="?", help="Paper title, DOI, URL, or copied reference text.")
     parser.add_argument("--title", help="Paper title.")
     parser.add_argument("--doi", help="DOI.")
-    parser.add_argument("--file", help="PDF path or paper filename.")
+    parser.add_argument("--file", help="PDF, DOCX, PPTX, TXT/BibTeX/RIS path, or paper filename.")
     parser.add_argument("--text", help="Copied BibTeX, RIS, DOI, URL, or reference text.")
     parser.add_argument("--style", default="apa,mla,chicago,ieee,gbt,bibtex,ris", help="Comma-separated styles.")
     parser.add_argument("--json", action="store_true", help="Print resolved metadata as JSON.")

@@ -1,13 +1,13 @@
 # format-citations
 
-`format-citations` 是一个 Codex skill，用于根据论文标题、DOI、PDF 文件路径、BibTeX/RIS 片段或其他文献信息，自动获取论文元数据并生成常用引用格式。
+`format-citations` 是一个 Codex skill，用于根据论文标题、DOI、PDF/DOCX/PPTX 文件路径、BibTeX/RIS 片段或其他文献信息，自动获取论文元数据并生成常用引用格式。
 
 ## 功能
 
 - 根据 DOI 查询 Crossref 元数据。
 - 根据论文标题进行 Crossref 模糊检索。
 - 支持解析 BibTeX 和 RIS 文本。
-- 支持通过 PDF 文件名辅助检索；如果本地安装了 `pypdf`，会尝试读取 PDF 元数据。
+- 支持通过 PDF/DOCX/PPTX/TXT 文件辅助检索；DOCX/PPTX 使用内置解析，PDF 会优先使用可选解析包读取元数据和正文。
 - 默认输出 APA 7、MLA 9、Chicago、IEEE、GB/T 7714、BibTeX、RIS 格式。
 - 在标题模糊匹配时提示用户核对 DOI、年份和期刊，避免误用同名论文或转载记录。
 
@@ -54,6 +54,13 @@ python scripts/citation_formatter.py --title "Attention Is All You Need"
 python scripts/citation_formatter.py --file "C:\path\paper.pdf"
 ```
 
+根据 Word 或 PowerPoint 文件路径生成引用：
+
+```powershell
+python scripts/citation_formatter.py --file "C:\path\paper.docx"
+python scripts/citation_formatter.py --file "C:\path\slides.pptx"
+```
+
 只输出指定格式：
 
 ```powershell
@@ -77,7 +84,13 @@ python scripts/citation_formatter.py --doi "10.1038/nature14539" --style apa,iee
 - DOI 查询结果通常最可靠。
 - 只有论文标题时，检索结果可能是模糊匹配，需要核对 DOI、年份、期刊或会议名称。
 - 脚本不会编造缺失的作者、页码、期号、出版社或 DOI。
-- 当前脚本仅依赖 Python 标准库；`pypdf` 是可选依赖，只用于读取 PDF 元数据。
+- DOCX/PPTX/TXT 解析使用 Python 标准库；PDF 解析建议安装 `requirements.txt` 中的 `pypdf`、`pdfplumber`、`PyMuPDF`。
+
+安装可选 PDF 解析依赖：
+
+```powershell
+python -m pip install -r requirements.txt
+```
 
 ## Codex 调用示例
 
